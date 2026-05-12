@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>顧問先返信プロンプト作成</title>
+  <style>
+    :root {
+      --bg: #f0ecf8;
+      --panel: rgba(252, 249, 255, 0.94);
+      --panel-strong: #fdfbff;
+      --text: #1e1a2c;
+      --muted: #5a5070;
+      --line: rgba(100, 70, 150, 0.15);
+      --accent: #7c4daa;
+      --accent-strong: #5c3080;
+      --accent-soft: #ede0f7;
+      --shadow: 0 18px 38px rgba(80, 40, 120, 0.12);
+      --radius-lg: 24px;
+      --radius-md: 18px;
+      --radius-sm: 12px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Hiragino Sans", "Yu Gothic", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(180, 200, 240, 0.65), transparent 32%),
+        radial-gradient(circle at bottom right, rgba(220, 180, 240, 0.6), transparent 26%),
+        linear-gradient(160deg, #f0ecf8 0%, #e6dff5 100%);
+      min-height: 100vh;
+    }
+
+    .shell {
+      width: min(1200px, calc(100% - 24px));
+      margin: 0 auto;
+      padding: 16px 0 36px;
+    }
+
+    .hero, .panel {
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.75);
+      box-shadow: var(--shadow);
+      border-radius: var(--radius-lg);
+    }
+
+    .hero {
+      padding: 24px 20px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      width: 180px; height: 180px;
+      right: -40px; bottom: -60px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, rgba(124, 77, 170, 0.18), rgba(237, 224, 247, 0.08));
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.72);
+      color: var(--accent-strong);
+      font-size: 0.84rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    h1 {
+      margin: 14px 0 10px;
+      font-size: clamp(1.8rem, 3vw, 3rem);
+      line-height: 1.18;
+      letter-spacing: -0.03em;
+    }
+
+    .lead {
+      margin: 0;
+      max-width: 760px;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.12fr) minmax(320px, 0.88fr);
+      gap: 18px;
+      margin-top: 18px;
+      align-items: start;
+    }
+
+    .panel { padding: 18px; }
+
+    .section {
+      padding-bottom: 18px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid rgba(100, 70, 150, 0.08);
+    }
+
+    .section:last-child {
+      padding-bottom: 0;
+      margin-bottom: 0;
+      border-bottom: 0;
+    }
+
+    .section h2 { margin: 0 0 14px; font-size: 1.06rem; }
+
+    .subtle {
+      margin: -6px 0 12px;
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.6;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .full { grid-column: 1 / -1; }
+
+    label { font-size: 0.92rem; font-weight: 700; }
+
+    input, select, textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      background: var(--panel-strong);
+      color: var(--text);
+      font: inherit;
+      padding: 14px;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: rgba(124, 77, 170, 0.55);
+      box-shadow: 0 0 0 4px rgba(124, 77, 170, 0.12);
+      transform: translateY(-1px);
+    }
+
+    textarea {
+      min-height: 120px;
+      resize: vertical;
+      line-height: 1.65;
+    }
+
+    .compact { min-height: 88px; }
+
+    .output {
+      min-height: 480px;
+      white-space: pre-wrap;
+      background: #fdfbff;
+    }
+
+    .multi-box {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .check {
+      display: inline-flex;
+      align-items: flex-start;
+      gap: 10px;
+      width: 100%;
+      padding: 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(124, 77, 170, 0.14);
+      background: rgba(250, 245, 255, 0.92);
+      line-height: 1.55;
+    }
+
+    .check input {
+      width: auto;
+      margin-top: 2px;
+      transform: scale(1.15);
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(124, 77, 170, 0.18);
+      background: rgba(248, 242, 255, 0.94);
+      cursor: pointer;
+    }
+
+    .pill input {
+      width: auto;
+      margin: 0;
+      transform: scale(1.1);
+    }
+
+    /* ラジオピル */
+    .radio-pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .radio-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(124, 77, 170, 0.18);
+      background: rgba(248, 242, 255, 0.94);
+      cursor: pointer;
+      font-size: 0.92rem;
+      font-weight: 700;
+      transition: background 0.2s, border-color 0.2s;
+    }
+
+    .radio-pill input[type="radio"] {
+      width: auto;
+      margin: 0;
+      transform: scale(1.1);
+    }
+
+    .radio-pill.selected-standard  { background: rgba(180,220,200,0.35); border-color: rgba(60,150,100,0.4); }
+    .radio-pill.selected-caution   { background: rgba(200,180,240,0.45); border-color: rgba(120,80,180,0.5); }
+    .radio-pill.selected-critical  { background: rgba(240,180,200,0.45); border-color: rgba(180,60,100,0.5); }
+
+    /* スライダー */
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      margin-bottom: 14px;
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .slider-label-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .slider-value {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--accent-strong);
+      text-align: center;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 3px;
+      background: linear-gradient(to right, var(--accent) 0%, var(--accent) var(--fill, 50%), rgba(124,77,170,0.18) var(--fill, 50%), rgba(124,77,170,0.18) 100%);
+      padding: 0;
+      border: none;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 22px; height: 22px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 3px solid white;
+      box-shadow: 0 2px 8px rgba(92,48,128,0.28);
+      cursor: pointer;
+    }
+
+    input[type="range"]:focus {
+      box-shadow: none;
+      transform: none;
+    }
+
+    .thread-box, .rule-box {
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(255,255,255,0.82), rgba(248,242,255,0.95));
+      border-radius: var(--radius-md);
+      padding: 16px;
+    }
+
+    .thread-title { font-size: 0.88rem; color: var(--muted); margin-bottom: 8px; }
+    .thread-name { font-size: 1.18rem; font-weight: 800; line-height: 1.45; word-break: break-all; }
+
+    .rule-box ul {
+      margin: 0;
+      padding-left: 1.2em;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 8px;
+    }
+
+    .button {
+      border: none;
+      border-radius: 14px;
+      padding: 15px 16px;
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .button:hover { transform: translateY(-1px); }
+    .button:active { transform: scale(0.985); }
+
+    .button.primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+      color: #fdf8ff;
+      box-shadow: 0 14px 24px rgba(92,48,128,0.18);
+    }
+
+    .button.secondary {
+      background: #f8f2ff;
+      color: var(--text);
+      border: 1px solid var(--line);
+    }
+
+    .status {
+      margin-top: 10px;
+      min-height: 1.4em;
+      color: var(--accent-strong);
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .helper {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 0.88rem;
+      line-height: 1.6;
+    }
+
+    .sublabel {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin: 0 0 8px;
+    }
+
+    .subsection {
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 640px) {
+      .shell { width: min(100% - 16px, 1200px); padding-top: 10px; }
+      .hero, .panel { border-radius: 22px; padding-left: 16px; padding-right: 16px; }
+      .grid, .actions { grid-template-columns: 1fr; }
+      .output { min-height: 360px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <section class="hero">
+      <div class="eyebrow">Prompt Builder for Advisory Reply</div>
+      <h1>顧問先返信のプロンプトを<br>考えずに組み立てる</h1>
+      <p class="lead">
+        媒体、相談類型、顧問先傾向、返信方針などを選ぶだけで、AIへそのまま貼れるプロンプトを生成します。
+      </p>
+    </section>
+
+    <section class="layout">
+      <section class="panel">
+
+        <!-- 1. スレッド情報 -->
+        <section class="section">
+          <h2>1. スレッド情報</h2>
+          <div class="grid">
+            <div class="field">
+              <label for="companyCode">4桁会社コード</label>
+              <input id="companyCode" type="text" placeholder="7777" maxlength="4" inputmode="numeric">
+            </div>
+            <div class="field">
+              <label for="companyTag">会社識別文字列</label>
+              <input id="companyTag" type="text" placeholder="㈱松平健設">
+            </div>
+            <div class="field full">
+              <label for="caseName">案件名</label>
+              <input id="caseName" type="text" placeholder="休職の件">
+            </div>
+          </div>
+          <div class="thread-box">
+            <div class="thread-title">生成されるスレッド名</div>
+            <div class="thread-name" id="threadName">会社コード＋識別文字列：案件名</div>
+          </div>
+        </section>
+
+        <!-- 2. 基本設定 -->
+        <section class="section">
+          <h2>2. 基本設定</h2>
+          <div class="grid">
+            <div class="field">
+              <label for="tool">返信ツール</label>
+              <select id="tool">
+                <option>メール</option>
+                <option>Slack</option>
+                <option>Chatwork</option>
+                <option>LINE</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="tone">返信トーン</label>
+              <select id="tone">
+                <option>かしこまった</option>
+                <option>ややカジュアル</option>
+                <option>カジュアル（！OK）</option>
+              </select>
+            </div>
+            <div class="field full">
+              <label for="contactType">相手担当者タイプ</label>
+              <select id="contactType">
+                <option>一定の労務知識あり、専門用語可</option>
+                <option>知識が浅い人にもわかりやすく</option>
+                <option>なるべく端的に要点だけ（長文理解が難しい）</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. 実名転記設定 -->
+        <section class="section">
+          <h2>3. 実名転記設定</h2>
+          <p class="subtle">本文にそのまま入れるか、伏せ字へ置き換えるかを選びます。</p>
+          <div class="pill-row">
+            <label class="pill"><input id="useClientName" type="checkbox" checked>顧問先名をそのまま使う</label>
+            <label class="pill"><input id="useRecipientName" type="checkbox" checked>宛先担当者（To）をそのまま使う</label>
+            <label class="pill"><input id="useManagerName" type="checkbox" checked>対象者をそのまま使う</label>
+          </div>
+          <div class="grid" style="margin-top: 14px;">
+            <div class="field">
+              <label for="clientName">顧問先名</label>
+              <input id="clientName" type="text" placeholder="株式会社松平健設">
+            </div>
+            <div class="field">
+              <label for="recipientName">宛先担当者（To）</label>
+              <input id="recipientName" type="text" placeholder="辰五郎">
+            </div>
+            <div class="field full">
+              <label for="managerName">対象者</label>
+              <input id="managerName" type="text" placeholder="川合伸旺">
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. 複数選択項目 -->
+        <section class="section">
+          <h2>4. 複数選択項目</h2>
+
+          <!-- 相談類型 -->
+          <div class="field">
+            <label>相談類型</label>
+            <div class="multi-box" id="caseTypes"></div>
+          </div>
+
+          <!-- 顧問先の対応レベル -->
+          <div class="subsection">
+            <label>顧問先の対応レベル</label>
+            <p class="subtle" style="margin-top:6px;">この顧問先全体の対応方針を選んでください。</p>
+            <div class="radio-pill-row" id="clientLevelRow">
+              <label class="radio-pill" id="pill-standard">
+                <input type="radio" name="clientLevel" value="standard" checked>
+                🟢 標準
+              </label>
+              <label class="radio-pill" id="pill-caution">
+                <input type="radio" name="clientLevel" value="caution">
+                🟡 丁寧・慎重に
+              </label>
+              <label class="radio-pill" id="pill-critical">
+                <input type="radio" name="clientLevel" value="critical">
+                🔴 極めて慎重に
+              </label>
+            </div>
+          </div>
+
+          <!-- 顧問先の特徴 -->
+          <div class="field">
+            <label>顧問先の特徴（複数選択可）</label>
+            <div class="multi-box" id="clientTraits"></div>
+          </div>
+
+          <!-- 自分の基本文体 -->
+          <div class="field">
+            <label>自分の基本文体</label>
+            <div class="multi-box" id="myStyle"></div>
+          </div>
+        </section>
+
+        <!-- 5. 今回の返信方針 -->
+        <section class="section">
+          <h2>5. 今回の返信方針</h2>
+
+          <!-- 返信の目的 -->
+          <div class="subsection">
+            <label>返信の目的</label>
+            <p class="subtle" style="margin-top:6px;">この返信で何を達成したいかを選んでください。AIの精度に最も影響します。</p>
+            <div class="radio-pill-row" id="replyPurposeRow">
+              <label class="radio-pill" id="purpose-inform">
+                <input type="radio" name="replyPurpose" value="inform" checked>
+                📋 通常の回答・情報提供
+              </label>
+              <label class="radio-pill" id="purpose-calm">
+                <input type="radio" name="replyPurpose" value="calm">
+                🤝 状況を整理して落ち着かせたい
+              </label>
+              <label class="radio-pill" id="purpose-prompt">
+                <input type="radio" name="replyPurpose" value="prompt">
+                📎 資料・診断書などの提出を促したい
+              </label>
+              <label class="radio-pill" id="purpose-decline">
+                <input type="radio" name="replyPurpose" value="decline">
+                🙅 依頼・要求をやんわり断りたい
+              </label>
+              <label class="radio-pill" id="purpose-hold">
+                <input type="radio" name="replyPurpose" value="hold">
+                ⏳ 時間を稼ぎ・保留したい
+              </label>
+              <label class="radio-pill" id="purpose-refer">
+                <input type="radio" name="replyPurpose" value="refer">
+                ⚖️ 専門家（弁護士等）へ振りたい
+              </label>
+              <label class="radio-pill" id="purpose-limit">
+                <input type="radio" name="replyPurpose" value="limit">
+                🔒 責任範囲を限定・明確にしたい
+              </label>
+            </div>
+          </div>
+
+          <!-- 出力形式 -->
+          <div class="subsection">
+            <label>出力形式</label>
+            <p class="subtle" style="margin-top:6px;">AIに生成させる文面のタイプを選んでください。</p>
+            <div class="radio-pill-row" id="outputFormatRow">
+              <label class="radio-pill" id="fmt-reply">
+                <input type="radio" name="outputFormat" value="reply" checked>
+                ✉️ そのまま送れる返信文
+              </label>
+              <label class="radio-pill" id="fmt-question">
+                <input type="radio" name="outputFormat" value="question">
+                ❓ 確認質問を返す
+              </label>
+              <label class="radio-pill" id="fmt-hold">
+                <input type="radio" name="outputFormat" value="hold">
+                📵 返信保留・電話切替を提案
+              </label>
+              <label class="radio-pill" id="fmt-expert">
+                <input type="radio" name="outputFormat" value="expert">
+                🏛️ 専門家相談を勧める文面
+              </label>
+            </div>
+          </div>
+
+          <div class="slider-group">
+            <!-- 文量スライダー -->
+            <div class="slider-row">
+              <label>文量</label>
+              <div class="slider-label-row">
+                <span>短め</span><span>標準</span><span>やや長め</span>
+              </div>
+              <input type="range" id="lengthSlider" min="1" max="3" step="1" value="2">
+              <div class="slider-value" id="lengthValue">標準</div>
+            </div>
+
+            <!-- トーンスライダー -->
+            <div class="slider-row">
+              <label>トーン</label>
+              <div class="slider-label-row">
+                <span>柔らかく</span><span>標準</span><span>毅然と</span>
+              </div>
+              <input type="range" id="toneSlider" min="1" max="3" step="1" value="2">
+              <div class="slider-value" id="toneValue">標準</div>
+            </div>
+          </div>
+
+          <!-- 案件リスク -->
+          <div class="subsection">
+            <label>案件リスク</label>
+            <p class="subtle" style="margin-top:6px;">迷ったら「通常」で問題ありません。解雇・ハラスメント・労組・未払い残業・メンタル不調などは慎重または高リスクを選びます。</p>
+            <div class="radio-pill-row" id="caseRiskRow">
+              <label class="radio-pill" id="risk-normal">
+                <input type="radio" name="caseRisk" value="normal" checked>
+                🟢 通常
+              </label>
+              <label class="radio-pill" id="risk-careful">
+                <input type="radio" name="caseRisk" value="careful">
+                🟡 慎重
+              </label>
+              <label class="radio-pill" id="risk-high">
+                <input type="radio" name="caseRisk" value="high">
+                🔴 高リスク
+              </label>
+            </div>
+          </div>
+
+        </section>
+
+        <!-- 6. 自由入力 -->
+        <section class="section">
+          <h2>6. 自由入力</h2>
+          <div class="grid">
+            <div class="field full">
+              <label for="receivedMail">来たメール</label>
+              <textarea id="receivedMail" placeholder="相手から来たメールをそのまま貼り付け可。インライン引用は //引用 と // で囲む。"></textarea>
+            </div>
+            <div class="field full">
+              <label for="replyContent">返したい内容</label>
+              <textarea id="replyContent" placeholder="今回伝えたい内容、結論、補足、避けたいことなどを自由に入力"></textarea>
+            </div>
+            <div class="field full">
+              <label for="extraConditions">追加条件</label>
+              <textarea id="extraConditions" class="compact" placeholder="字数感、入れたい説明、補足指示など"></textarea>
+            </div>
+            <div class="field full">
+              <label for="sourceNotes">参考ソース</label>
+              <textarea id="sourceNotes" placeholder="URL、抜粋、返信文に（参考）として載せたい内容などを自由に記載"></textarea>
+            </div>
+          </div>
+        </section>
+
+        <div class="actions">
+          <button class="button primary" id="generateButton" type="button">プロンプトを生成</button>
+          <button class="button secondary" id="resetButton" type="button">入力をクリア</button>
+        </div>
+        <p class="helper">生成されるのは返信文そのものではなく、AIへ渡す完成プロンプトです。</p>
+      </section>
+
+      <!-- 右パネル -->
+      <section class="panel">
+        <section class="section">
+          <h2>ルール確認</h2>
+          <div class="rule-box">
+            <ul>
+              <li>絵文字・強調（**）は使わない</li>
+              <li>全角文字間に半角スペースを入れない</li>
+              <li>評価語・不要な読点は避ける</li>
+              <li>自社は「弊所」と表記する</li>
+              <li>「ため→為」「よい→良い」を使う</li>
+              <li>末尾は「何卒よろしくお願いいたします。」</li>
+              <li>「よろしくお願い申し上げます」は禁止</li>
+              <li>プレーンテキストで出力すること</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="section">
+          <h2>生成されたプロンプト</h2>
+          <div class="actions" style="margin-top: 0; margin-bottom: 12px;">
+            <button class="button primary" id="copyButton" type="button">コピーする</button>
+            <button class="button secondary" id="sampleButton" type="button">サンプル入力</button>
+          </div>
+          <textarea id="output" class="output" placeholder="ここにAIへ渡すためのプロンプトが表示されます"></textarea>
+          <div class="status" id="status"></div>
+          <p class="helper">そのままClaude・ChatGPTなどへ貼り付けて使えます。</p>
+        </section>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    // ── チェックボックスグループ定義 ──────────────────────────────
+    const checkboxGroups = {
+      caseTypes: [
+        "休職", "復職", "解雇", "退職勧奨", "雇止め", "試用期間", "メンタル不調",
+        "長時間労働", "残業代", "産休育休", "有給休暇", "問題社員対応", "就業規則",
+        "欠勤", "各保険の加入要件"
+      ],
+      clientTraits: [
+        "急ぎ対応が多い",
+        "質問が不明瞭なことが多い",
+        "案件が重くなりやすい",
+        "細かい点まで丁寧に説明が必要"
+      ],
+      myStyle: [
+        "少し柔らかめ",
+        "長すぎない",
+        "結論先",
+        "少し長くても丁寧に説明",
+        "専門家らしく"
+      ]
+    };
+
+    // ── スライダーラベル ──────────────────────────────────────────
+    const lengthLabels = { 1: "短め", 2: "標準", 3: "やや長め" };
+    const toneLabels   = { 1: "柔らかく", 2: "標準", 3: "毅然と" };
+
+    // ── フィールド参照 ────────────────────────────────────────────
+    const fields = {
+      companyCode:       document.getElementById("companyCode"),
+      companyTag:        document.getElementById("companyTag"),
+      caseName:          document.getElementById("caseName"),
+      tool:              document.getElementById("tool"),
+      tone:              document.getElementById("tone"),
+      contactType:       document.getElementById("contactType"),
+      useClientName:     document.getElementById("useClientName"),
+      useRecipientName:  document.getElementById("useRecipientName"),
+      useManagerName:    document.getElementById("useManagerName"),
+      clientName:        document.getElementById("clientName"),
+      recipientName:     document.getElementById("recipientName"),
+      managerName:       document.getElementById("managerName"),
+      receivedMail:      document.getElementById("receivedMail"),
+      replyContent:      document.getElementById("replyContent"),
+      extraConditions:   document.getElementById("extraConditions"),
+      sourceNotes:       document.getElementById("sourceNotes"),
+      output:            document.getElementById("output"),
+      status:            document.getElementById("status"),
+      threadName:        document.getElementById("threadName"),
+      lengthSlider:      document.getElementById("lengthSlider"),
+      toneSlider:        document.getElementById("toneSlider"),
+      lengthValue:       document.getElementById("lengthValue"),
+      toneValue:         document.getElementById("toneValue"),
+    };
+
+    // ── ユーティリティ ───────────────────────────────────────────
+    function createCheckboxes(containerId, items) {
+      const container = document.getElementById(containerId);
+      items.forEach((item, index) => {
+        const label = document.createElement("label");
+        label.className = "check";
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.value = item;
+        input.id = `${containerId}-${index}`;
+        const text = document.createElement("span");
+        text.textContent = item;
+        label.appendChild(input);
+        label.appendChild(text);
+        container.appendChild(label);
+      });
+    }
+
+    function getCheckedValues(containerId) {
+      return Array.from(document.querySelectorAll(`#${containerId} input:checked`))
+        .map(input => input.value);
+    }
+
+    function setCheckedValues(containerId, values) {
+      document.querySelectorAll(`#${containerId} input`).forEach(input => {
+        input.checked = values.includes(input.value);
+      });
+    }
+
+    function getClientLevel() {
+      return document.querySelector('input[name="clientLevel"]:checked')?.value || "standard";
+    }
+
+    function setClientLevel(value) {
+      const radio = document.querySelector(`input[name="clientLevel"][value="${value}"]`);
+      if (radio) radio.checked = true;
+      updateRadioPillStyles();
+    }
+
+    function updateRadioPillStyles() {
+      const level = getClientLevel();
+      document.getElementById("pill-standard").className =
+        "radio-pill" + (level === "standard" ? " selected-standard" : "");
+      document.getElementById("pill-caution").className =
+        "radio-pill" + (level === "caution" ? " selected-caution" : "");
+      document.getElementById("pill-critical").className =
+        "radio-pill" + (level === "critical" ? " selected-critical" : "");
+    }
+
+    function clientLevelLabel(value) {
+      return { standard: "標準", caution: "丁寧・慎重に", critical: "極めて慎重に" }[value] || "標準";
+    }
+
+    function getReplyPurpose() {
+      return document.querySelector('input[name="replyPurpose"]:checked')?.value || "inform";
+    }
+
+    function replyPurposeLabel(value) {
+      return {
+        inform:  "通常の回答・情報提供",
+        calm:    "状況を整理して落ち着かせたい",
+        prompt:  "資料・診断書などの提出を促したい",
+        decline: "依頼・要求をやんわり断りたい",
+        hold:    "時間を稼ぎ・保留したい",
+        refer:   "専門家（弁護士等）へ振りたい",
+        limit:   "責任範囲を限定・明確にしたい"
+      }[value] || "通常の回答・情報提供";
+    }
+
+    function updatePurposePillStyles() {
+      const purpose = getReplyPurpose();
+      ["inform","calm","prompt","decline","hold","refer","limit"].forEach(v => {
+        const el = document.getElementById(`purpose-${v}`);
+        if (el) el.className = "radio-pill" + (purpose === v ? " selected-standard" : "");
+      });
+    }
+
+    function getOutputFormat() {
+      return document.querySelector('input[name="outputFormat"]:checked')?.value || "reply";
+    }
+
+    function outputFormatLabel(value) {
+      return {
+        reply:    "そのまま送れる返信文",
+        question: "確認質問を返す",
+        hold:     "返信保留・電話切替を提案",
+        expert:   "専門家相談を勧める文面"
+      }[value] || "そのまま送れる返信文";
+    }
+
+    function updateFormatPillStyles() {
+      const fmt = getOutputFormat();
+      ["reply","question","hold","expert"].forEach(v => {
+        const el = document.getElementById(`fmt-${v}`);
+        if (el) el.className = "radio-pill" + (fmt === v ? " selected-standard" : "");
+      });
+    }
+    function getCaseRisk() {
+      return document.querySelector('input[name="caseRisk"]:checked')?.value || "normal";
+    }
+
+    function setCaseRisk(value) {
+      const radio = document.querySelector(`input[name="caseRisk"][value="${value}"]`);
+      if (radio) radio.checked = true;
+      updateRiskPillStyles();
+    }
+
+    function updateRiskPillStyles() {
+      const risk = getCaseRisk();
+      document.getElementById("risk-normal").className =
+        "radio-pill" + (risk === "normal" ? " selected-standard" : "");
+      document.getElementById("risk-careful").className =
+        "radio-pill" + (risk === "careful" ? " selected-caution" : "");
+      document.getElementById("risk-high").className =
+        "radio-pill" + (risk === "high" ? " selected-critical" : "");
+    }
+
+    function caseRiskLabel(value) {
+      return { normal: "通常", careful: "慎重", high: "高リスク" }[value] || "通常";
+    }
+
+    function updateSliderFill(slider) {
+      const min = Number(slider.min), max = Number(slider.max), val = Number(slider.value);
+      const pct = ((val - min) / (max - min)) * 100;
+      slider.style.setProperty("--fill", pct + "%");
+    }
+
+    function updateSliderLabels() {
+      fields.lengthValue.textContent = lengthLabels[fields.lengthSlider.value];
+      fields.toneValue.textContent   = toneLabels[fields.toneSlider.value];
+      updateSliderFill(fields.lengthSlider);
+      updateSliderFill(fields.toneSlider);
+    }
+
+    function buildThreadName() {
+      const code = fields.companyCode.value.trim() || "0000";
+      const tag  = fields.companyTag.value.trim()  || "識別";
+      const name = fields.caseName.value.trim()    || "案件名未入力";
+      return `${code}${tag}：${name}`;
+    }
+
+    function updateThreadName() {
+      fields.threadName.textContent = buildThreadName();
+    }
+
+    function resolveName(useReal, realValue, maskedValue) {
+      return (useReal.checked && realValue.value.trim()) ? realValue.value.trim() : maskedValue;
+    }
+
+    // ── プロンプト生成（スリム版） ────────────────────────────────
+    function buildPrompt() {
+      const threadName      = buildThreadName();
+      const tool            = fields.tool.value;
+      const tone            = fields.tone.value;
+      const contactType     = fields.contactType.value;
+      const displayClient   = resolveName(fields.useClientName,    fields.clientName,    "◆◆");
+      const displayRecipient= resolveName(fields.useRecipientName, fields.recipientName, "■■様");
+      const displayManager  = resolveName(fields.useManagerName,   fields.managerName,   "●●さん");
+
+      const caseTypes    = getCheckedValues("caseTypes");
+      const clientTraits = getCheckedValues("clientTraits");
+      const myStyle      = getCheckedValues("myStyle");
+      const clientLevel     = getClientLevel();
+      const clientLevelText = clientLevelLabel(clientLevel);
+      const caseRisk        = getCaseRisk();
+      const caseRiskText    = caseRiskLabel(caseRisk);
+      const lengthText      = lengthLabels[fields.lengthSlider.value];
+      const toneText        = toneLabels[fields.toneSlider.value];
+      const purposeText     = replyPurposeLabel(getReplyPurpose());
+      const formatText      = outputFormatLabel(getOutputFormat());
+
+      const receivedMail    = fields.receivedMail.value.trim()    || "未入力";
+      const replyContent    = fields.replyContent.value.trim()    || "未入力";
+      const extraConditions = fields.extraConditions.value.trim() || "特になし";
+      const sourceNotes     = fields.sourceNotes.value.trim()     || "特になし";
+
+      // 顧問先ブロック
+      const clientTraitsLine = clientTraits.length
+        ? `顧問先の特徴: ${clientTraits.join("・")}`
+        : "";
+
+      // 高リスク時だけ追加する注意ルール
+      const riskRule = caseRisk === "high"
+        ? "法的評価・責任の所在・会社対応の適否は断定せず、事実確認が必要である前提で慎重に記載。"
+        : caseRisk === "careful"
+          ? "断定しすぎず、必要に応じて確認事項を自然に入れる。"
+          : "";
+
+      const lines = [
+        "以下の条件で日本語の返信文を作成してください。",
+        "",
+        `【基本情報】`,
+        `スレッド: ${threadName}`,
+        `ツール: ${tool}　トーン: ${tone}　担当者タイプ: ${contactType}`,
+        `顧問先: ${displayClient}　宛先担当者: ${displayRecipient}　対象者: ${displayManager}`,
+        "",
+        `【顧問先】`,
+        `対応レベル: ${clientLevelText}　案件リスク: ${caseRiskText}`,
+        clientTraitsLine,
+        `相談類型: ${caseTypes.length ? caseTypes.join("・") : "未選択"}`,
+        `文体: ${myStyle.length ? myStyle.join("・") : "未選択"}`,
+        "",
+        `【返信方針】`,
+        `返信の目的: ${purposeText}`,
+        `出力形式: ${formatText}`,
+        `文量: ${lengthText}　トーン: ${toneText}`,
+        riskRule ? `リスク時ルール: ${riskRule}` : "",
+        "",
+        `【来たメール】`,
+        receivedMail,
+        "",
+        `【返したい内容】`,
+        replyContent,
+        "",
+        `【追加条件】`,
+        extraConditions,
+        "",
+        `【参考ソース】`,
+        sourceNotes,
+        "",
+        `【ルール】`,
+        `冒頭: ${tool === "メール" ? `${displayRecipient}\nお世話になっております。岬でございます。` : "お世話になっております。"}`,
+        "絵文字・強調（**）・全角間スペース禁止。評価語・不要な読点は避ける。自社は「弊所」。「ため→為」「よい→良い」。末尾は「何卒よろしくお願いいたします。」。プレーンテキストで出力。",
+        "//引用〜//はインライン引用として文脈のみ読み取ること。",
+        "",
+        `【出力ルール】`,
+        "そのまま送れる自然な日本語で。結論先、必要なら確認事項を自然に織り込む。断定を避けるべき場面は柔らかく表現。件名が必要そうなら末尾に1つ添える。"
+      ].filter(line => line !== undefined && line !== null && line !== "");
+
+      return lines.join("\n");
+    }
+
+    // ── ボタン処理 ────────────────────────────────────────────────
+    async function copyOutput() {
+      const value = fields.output.value.trim();
+      if (!value) { fields.status.textContent = "先にプロンプトを生成してください。"; return; }
+      try {
+        await navigator.clipboard.writeText(value);
+      } catch {
+        fields.output.select();
+        document.execCommand("copy");
+      }
+      const btn = document.getElementById("copyButton");
+      btn.textContent = "✓ コピー済み";
+      btn.style.background = "linear-gradient(135deg, #4a9e6b, #357a52)";
+      btn.disabled = true;
+      fields.status.textContent = "";
+      setTimeout(() => {
+        btn.textContent = "コピーする";
+        btn.style.background = "";
+        btn.disabled = false;
+      }, 2500);
+    }
+
+    function fillSample() {
+      fields.companyCode.value = "7777";
+      fields.companyTag.value  = "㈱松平健設";
+      fields.caseName.value    = "休職の件";
+      fields.tool.value        = "メール";
+      fields.tone.value        = "かしこまった";
+      fields.contactType.value = "知識が浅い人にもわかりやすく";
+      fields.useClientName.checked    = false;
+      fields.useRecipientName.checked = false;
+      fields.useManagerName.checked   = true;
+      fields.clientName.value    = "株式会社松平健設";
+      fields.recipientName.value = "辰五郎";
+      fields.managerName.value   = "川合伸旺";
+      setCheckedValues("caseTypes", ["休職", "メンタル不調"]);
+      setClientLevel("caution");
+      setCheckedValues("clientTraits", ["案件が重くなりやすい", "細かい点まで丁寧に説明が必要"]);
+      setCheckedValues("myStyle", ["少し柔らかめ", "結論先", "専門家らしく"]);
+      fields.lengthSlider.value = "1";
+      fields.toneSlider.value   = "1";
+      setCaseRisk("careful");
+      // 返信の目的・出力形式
+      const purposeRadio = document.querySelector('input[name="replyPurpose"][value="prompt"]');
+      if (purposeRadio) { purposeRadio.checked = true; updatePurposePillStyles(); }
+      const formatRadio = document.querySelector('input[name="outputFormat"][value="reply"]');
+      if (formatRadio) { formatRadio.checked = true; updateFormatPillStyles(); }
+      fields.receivedMail.value    = "お世話になっております。\n従業員Bについて、当面の休職対応をどう進めるべきかご相談です。\n//引用\n現時点では欠勤が続いており、診断書はまだ提出されていません。\n//\nこのまま会社としてどのように案内するのが良いでしょうか。";
+      fields.replyContent.value    = "診断書提出の確認と、休職制度の前提整理を中心に返したい。会社担当者が次に何を確認すべきかもわかるようにしたい。";
+      fields.extraConditions.value = "長すぎず、やや柔らかめ。";
+      fields.sourceNotes.value     = "特になし";
+      updateThreadName();
+      updateSliderLabels();
+      fields.output.value = buildPrompt();
+      fields.status.textContent = "サンプルを反映しました。";
+    }
+
+    function resetForm() {
+      fields.companyCode.value = "";
+      fields.companyTag.value  = "";
+      fields.caseName.value    = "";
+      fields.tool.value        = "メール";
+      fields.tone.value        = "かしこまった";
+      fields.contactType.value = "一定の労務知識あり、専門用語可";
+      fields.useClientName.checked    = true;
+      fields.useRecipientName.checked = true;
+      fields.useManagerName.checked   = true;
+      fields.clientName.value    = "";
+      fields.recipientName.value = "";
+      fields.managerName.value   = "";
+      fields.receivedMail.value    = "";
+      fields.replyContent.value    = "";
+      fields.extraConditions.value = "";
+      fields.sourceNotes.value     = "";
+      Object.keys(checkboxGroups).forEach(key => setCheckedValues(key, []));
+      setClientLevel("standard");
+      setCaseRisk("normal");
+      // 返信の目的・出力形式リセット
+      const purposeDefault = document.querySelector('input[name="replyPurpose"][value="inform"]');
+      if (purposeDefault) { purposeDefault.checked = true; updatePurposePillStyles(); }
+      const formatDefault = document.querySelector('input[name="outputFormat"][value="reply"]');
+      if (formatDefault) { formatDefault.checked = true; updateFormatPillStyles(); }
+      fields.lengthSlider.value = "2";
+      fields.toneSlider.value   = "2";
+      updateThreadName();
+      updateSliderLabels();
+      fields.output.value = buildPrompt();
+      fields.status.textContent = "入力をクリアしました。";
+    }
+
+    // ── 初期化 ────────────────────────────────────────────────────
+    Object.entries(checkboxGroups).forEach(([id, items]) => createCheckboxes(id, items));
+
+    ["companyCode", "companyTag", "caseName"].forEach(id => {
+      document.getElementById(id).addEventListener("input", updateThreadName);
+    });
+
+    document.querySelectorAll('input[name="clientLevel"]').forEach(radio => {
+      radio.addEventListener("change", updateRadioPillStyles);
+    });
+
+    document.querySelectorAll('input[name="caseRisk"]').forEach(radio => {
+      radio.addEventListener("change", updateRiskPillStyles);
+    });
+
+    document.querySelectorAll('input[name="replyPurpose"]').forEach(radio => {
+      radio.addEventListener("change", updatePurposePillStyles);
+    });
+
+    document.querySelectorAll('input[name="outputFormat"]').forEach(radio => {
+      radio.addEventListener("change", updateFormatPillStyles);
+    });
+
+    fields.lengthSlider.addEventListener("input", updateSliderLabels);
+    fields.toneSlider.addEventListener("input", updateSliderLabels);
+
+    document.getElementById("generateButton").addEventListener("click", () => {
+      updateThreadName();
+      fields.output.value = buildPrompt();
+      fields.status.textContent = "プロンプトを生成しました。";
+    });
+
+    document.getElementById("copyButton").addEventListener("click", copyOutput);
+    document.getElementById("sampleButton").addEventListener("click", fillSample);
+    document.getElementById("resetButton").addEventListener("click", resetForm);
+
+    updateThreadName();
+    updateSliderLabels();
+    updateRadioPillStyles();
+    updateRiskPillStyles();
+    updatePurposePillStyles();
+    updateFormatPillStyles();
+    fields.output.value = buildPrompt();
+  </script>
+</body>
+</html>
