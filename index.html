@@ -395,7 +395,7 @@
   <main class="shell">
     <section class="hero">
       <div class="eyebrow">Prompt Builder for Advisory Reply</div>
-      <h1>顧問先返信のプロンプトを<br>考えずに組み立てる</h1>
+      <h1>mail-reply-prompt</h1>
       <p class="lead">
         媒体、相談類型、顧問先傾向、返信方針などを選ぶだけで、AIへそのまま貼れるプロンプトを生成します。
       </p>
@@ -1103,10 +1103,24 @@
       updateThreadName();
       fields.output.value = buildPrompt();
       fields.status.textContent = "プロンプトを生成しました。";
+      const btn = document.getElementById("generateButton");
+      const original = btn.textContent;
+      btn.textContent = "✓ 生成しました";
+      btn.style.background = "linear-gradient(135deg, #4a9e6b, #357a52)";
+      btn.disabled = true;
+      setTimeout(() => {
+        btn.textContent = original;
+        btn.style.background = "";
+        btn.disabled = false;
+      }, 2500);
     });
 
     document.getElementById("copyButton").addEventListener("click", copyOutput);
-    document.getElementById("sampleButton").addEventListener("click", fillSample);
+    document.getElementById("sampleButton").addEventListener("click", () => {
+      if (confirm("サンプルを入力すると現在の内容が消えます。よろしいですか？")) {
+        fillSample();
+      }
+    });
     document.getElementById("resetButton").addEventListener("click", resetForm);
 
     updateThreadName();
